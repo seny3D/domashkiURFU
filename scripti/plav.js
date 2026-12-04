@@ -9,7 +9,6 @@ function lft(st, ln) {
 
     return st
 }
-
 function rght(st, ln) {
     while (st.length < ln) {
         st = st + "0";
@@ -121,3 +120,105 @@ WScript.Echo(fromIEEE754(toIEEE754("1,1754944e-38")))
 
 
 
+function slojenieIEEE754(a1, op, a2) {
+    a1 = toIEEE754(a1);
+    a2 = toIEEE754(a2);
+    if (op === "-") {
+        var newa2 = (a2.charAt(0) === "0") ? "1" : "0";
+        a2 = newa2 + a2.substring(1);
+    }
+
+    var numa1 = fromIEEE754(a1);
+    var numa2 = fromIEEE754(a2);
+
+    if (isNaN(numa1) || isNaN(numa2)) {
+        return to2(2143289344,32);
+    }
+    if (!isFinite(numa1) || !isFinite(numa2)) {
+        if (numa1 === -numa2) {
+            return to2(2143289344,32);
+        }
+        return (!isFinite(numa1)) ? a1 : a2;
+    }
+    
+    if (numa1 === 0 && numa2 === 0) {
+        return (a1.charAt(0) === "1" && a2.charAt(0) === "1") ? "1" + to2(0,31) : to2(0,32);
+    }
+    if (numa1 === 0) return a2;
+    if (numa2 === 0) return a1;
+    
+    var znak1 = parseInt(a1.charAt(0), 10);
+    var pkav1 = parseInt(a1.substring(1, 9), 2);
+    var mant1 = parseInt("1" + a1.substring(9, 32), 2);
+
+    var znak2 = parseInt(a2.charAt(0), 10);
+    var pkav2 = parseInt(a2.substring(1, 9), 2);
+    var mant2 = parseInt("1" + a2.substring(9, 32), 2);
+
+    if (pkav1 < pkav2) {
+        var znaktemp = znak1; znak1 = znak2; znak2 = znaktemp;
+        var pkavtemp = pkav1; pkav1 = pkav2; pkav2 = pkavtemp;
+        var manttemp = mant1; mant1 = mant2; mant2 = manttemp;
+    }
+
+    var sub = pkav1 - pkav2;
+
+    if (sub > 25) {
+        if (pkav1 === 1 && mant1 < Math.pow(2,23)) {
+            return znak1 + "00000000" + to2(mant1,23);
+        }
+        return znak1 + to2(pkav1, 8) + to2(mant1,24).substring(1);
+    }
+
+    mant2 = Math.floor(mant2 / Math.pow(2,sub));
+
+    var znakrez = znak1;
+    var pkavrez = pkav1;
+    var mantrez = 0;
+
+    if (znak1 === znak2) {
+        mantrez = mant1 + mant2;
+    }
+    else {
+        if (mant1 >= mant2) {
+            mantrez = mant1 - mant2;
+            znakrez = znak1;
+        }
+        else {
+            mantrez = mant2 - mant1;
+            znakrez = znak2;
+        }
+    }
+
+    if (mantrez === 0) {
+        return to2(0,32);
+    }
+
+    if (mantrez.toString(2).length > 24) {
+        mantrez = Math.floor(mantrez / 2);
+        pkavrez += 1;
+    }
+    else {
+        while (mantrez.toString(2).length < 24 && pkavrez > 0) {
+            mantrez *= 2;
+            pkavrez -= 1;
+        }
+    }
+
+    if (pkavrez >= 255) {
+        return znakrez + to2(2139095040,31);
+    }
+    if (pkavrez <= 0) {
+        return znakrez + to2(0, 31);
+    }
+
+    return znakrez + to2(pkavrez, 8) + to2(mantrez, 24).substring(1);
+}
+
+
+
+// WScript.Echo(fromIEEE754(slojenieIEEE754(toIEEE754("14"),"+",toIEEE754("21"))));    
+
+// WScript.Echo(fromIEEE754(slojenieIEEE754(toIEEE754("3993849"), "+", toIEEE754("32323"))));
+
+WScript.Echo(fromIEEE754(slojenieIEEE754("23","+","3.45")));
